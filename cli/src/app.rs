@@ -215,14 +215,9 @@ impl App {
     /// Returns an [`io::Error`] if drawing the UI frame to the terminal fails, or
     /// if reading the underlying terminal events (such as keystrokes) fails.
     pub fn run(mut self, terminal: &mut DefaultTerminal, jj: &Jj) -> io::Result<Outcome> {
-        const VERTICAL_BREAKPOINT: u16 = 120;
-
         // Said before any work is done, not after it is wasted.
         self.status = self.immutable_warning().or_else(|| self.status.take());
         loop {
-            let size = terminal.size()?;
-            self.is_vertical = size.width < VERTICAL_BREAKPOINT;
-
             terminal.draw(|frame| self.draw(frame))?;
 
             let exit = match event::read()? {
@@ -1224,6 +1219,46 @@ index 3333333..4444444 100644
         assert_eq!(split.plan(), [None, None, None], "no hunk goes whole");
     }
 
+    /// A hunk whose lines go to different commits stays divided, so the
+    /// divided view must still be able to leave it, or the rest of the
+    /// change can never be reached.
+    #[test]
+    fn n_and_p_leave_a_divided_hunk_and_coming_back_reopens_it() {
+        let mut app = splitting_app();
+        alt(&mut app, 's');
+        press(&mut app, KeyCode::Char('e'));
+        press(&mut app, KeyCode::Char('1'));
+        press(&mut app, KeyCode::Char('j'));
+        press(&mut app, KeyCode::Char('2'));
+
+        press(&mut app, KeyCode::Char('n'));
+        let split = app.split.as_ref().unwrap();
+        assert_eq!(split.at(), 1, "moved on to the next hunk");
+        assert!(!split.is_divided(), "which is decided whole");
+
+        press(&mut app, KeyCode::Char('p'));
+        let split = app.split.as_ref().unwrap();
+        assert_eq!(split.at(), 0);
+        assert!(split.is_divided(), "the division survived the trip");
+        assert_eq!(split.line_plan(), Some([Some(1), Some(2)].as_slice()));
+        assert_eq!(split.line_at(), 0, "and starts on its first line");
+    }
+
+    /// `f` opens the list from inside a division too.
+    #[test]
+    fn f_opens_the_list_from_a_divided_hunk() {
+        let mut app = splitting_app();
+        alt(&mut app, 's');
+        press(&mut app, KeyCode::Char('e'));
+        press(&mut app, KeyCode::Char('1'));
+        press(&mut app, KeyCode::Char('j'));
+        press(&mut app, KeyCode::Char('2'));
+        press(&mut app, KeyCode::Char('f'));
+        assert!(app.overview.is_some());
+        press(&mut app, KeyCode::Char('j'));
+        assert_eq!(app.split.as_ref().unwrap().at(), 1);
+    }
+
     /// The point of it: the patch for a commit carries one line of the hunk
     /// and leaves the other as context.
     #[test]
@@ -1479,6 +1514,21 @@ diff --git a/a.rs b/a.rs
             hint(Some("meld"))
         );
         assert!(hint(None).contains("o/O open"));
+    }
+
+    /// `h` must go wherever the diff is drawn. At 100 to 119 columns the
+    /// diff was drawn on the left while navigation thought it was above.
+    #[test]
+    fn vim_h_reaches_the_diff_wherever_it_is_drawn() {
+        for (width, beside) in [(100, true), (110, true), (99, false)] {
+            let mut app = app("", Keymap::Vim);
+            let mut terminal =
+                Terminal::new(ratatui::backend::TestBackend::new(width, 30)).unwrap();
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            press(&mut app, KeyCode::Esc);
+            press(&mut app, KeyCode::Char(if beside { 'h' } else { 'k' }));
+            assert_eq!(app.focus, Focus::Diff, "width {width}");
+        }
     }
 
     #[test]

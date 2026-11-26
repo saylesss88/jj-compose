@@ -13,6 +13,10 @@ use ratatui_textarea::{CursorMove, TextArea, WrapMode};
 use super::{App, Focus, Keymap, Status, View, plural};
 use crate::{diff::Mark, vim};
 
+/// The narrowest terminal that shows the diff beside the form rather than
+/// above it.
+const SIDE_BY_SIDE_MIN_WIDTH: u16 = 100;
+
 impl App {
     pub(super) fn draw(&mut self, frame: &mut Frame<'_>) {
         let [main, status] =
@@ -20,9 +24,12 @@ impl App {
         // Zoom lasts only while the diff has focus.
         self.zoomed &= self.focus == Focus::Diff;
         // Side by side when there's room; stacked on narrow terminals.
+        // Navigation reads `is_vertical`, so it is set from the layout
+        // actually drawn: `h` goes wherever the diff is on screen.
+        self.is_vertical = main.width < SIDE_BY_SIDE_MIN_WIDTH;
         let [diff_area, form_area] = if self.zoomed {
             [main, Rect::default()]
-        } else if main.width >= 100 {
+        } else if !self.is_vertical {
             Layout::horizontal([Constraint::Percentage(50); 2]).areas(main)
         } else {
             Layout::vertical([Constraint::Percentage(40), Constraint::Fill(1)]).areas(main)
