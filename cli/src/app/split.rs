@@ -264,10 +264,29 @@ impl App {
                 self.split.as_mut()?.undivide();
                 if self.split.as_ref().is_some_and(Split::is_divided) {
                     self.status = Some(Status::Info(
-                        "the lines of this hunk go to different commits, so it stays divided"
+                        "the lines of this hunk go to different commits, so it stays divided; \
+                         n/p moves to another hunk"
                             .into(),
                     ));
                 }
+            }
+
+            // Moving to another hunk. A division is part of the plan, not a
+            // mode, so leaving it here keeps every line where it was put;
+            // coming back opens it again.
+            KeyCode::Char('n' | '}') | KeyCode::Right => {
+                self.visual_line = None;
+                self.split.as_mut()?.next();
+                self.show_current_hunk();
+            }
+            KeyCode::Char('p' | '{') | KeyCode::Left => {
+                self.visual_line = None;
+                self.split.as_mut()?.prev();
+                self.show_current_hunk();
+            }
+            KeyCode::Char('f') => {
+                self.visual_line = None;
+                self.open_overview(false);
             }
 
             // Selecting a run of lines. A `-`/`+` pair is the common one:
@@ -297,8 +316,8 @@ impl App {
                 let to = self.split.as_ref()?.line_at().saturating_sub(half);
                 self.split.as_mut()?.go_to_line(to);
             }
-            KeyCode::Char('j' | 'n') | KeyCode::Down => self.split.as_mut()?.next_line(),
-            KeyCode::Char('k' | 'p') | KeyCode::Up => self.split.as_mut()?.prev_line(),
+            KeyCode::Char('j') | KeyCode::Down => self.split.as_mut()?.next_line(),
+            KeyCode::Char('k') | KeyCode::Up => self.split.as_mut()?.prev_line(),
             KeyCode::Char('g') | KeyCode::Home => self.split.as_mut()?.first_line(),
             KeyCode::Char('G') | KeyCode::End => self.split.as_mut()?.last_line(),
 
@@ -348,6 +367,12 @@ impl App {
             _ => {}
         }
         None
+    }
+
+    fn show_current_hunk(&mut self) {
+        if let Some(at) = self.split.as_ref().map(Split::at) {
+            self.diff.show_hunk(at);
+        }
     }
 
     pub(super) fn start_split(&mut self) {

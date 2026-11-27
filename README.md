@@ -257,7 +257,9 @@ commit. `e` again closes it.
 | ---------------------------- | --------------------------------------- |
 | `1` to `9`                   | Put this line in that commit            |
 | the same digit again, or `0` | Take it back out                        |
-| `j` / `k`, `n` / `p`         | Next / previous line                    |
+| `j` / `k`                    | Next / previous line                    |
+| `n` / `p`, `}` / `{`         | Next / previous hunk (division is kept) |
+| `f`                          | Show the whole change as a list         |
 | `g` / `G`                    | First / last line                       |
 | `v` / `V`, then `o`          | Select a run of lines / jump to its end |
 | `e`                          | Close it; lines that agree fold back up |

@@ -157,20 +157,30 @@ impl Split {
     /// Move without deciding anything, stopping at either end.
     pub const fn next(&mut self) {
         if self.at + 1 < self.ids.len() {
-            self.at += 1;
+            self.move_to(self.at + 1);
         }
     }
 
     pub const fn prev(&mut self) {
-        self.at = self.at.saturating_sub(1);
+        self.move_to(self.at.saturating_sub(1));
     }
 
     pub const fn first(&mut self) {
-        self.at = 0;
+        self.move_to(0);
     }
 
     pub const fn last(&mut self) {
-        self.at = self.ids.len().saturating_sub(1);
+        self.move_to(self.ids.len().saturating_sub(1));
+    }
+
+    /// Look at hunk `i`. The line cursor belongs to the hunk it was in, so
+    /// arriving at another (divided) hunk starts on its first line rather
+    /// than past the end of a shorter one.
+    const fn move_to(&mut self, i: usize) {
+        if i != self.at {
+            self.at = i;
+            self.line = 0;
+        }
     }
 
     /// Move to a particular hunk, if the change still has it.
@@ -180,7 +190,7 @@ impl Split {
     /// on the thing you are looking at.
     pub fn go_to(&mut self, id: HunkId) {
         if let Some(i) = self.ids.iter().position(|&h| h == id) {
-            self.at = i;
+            self.move_to(i);
         }
     }
 
